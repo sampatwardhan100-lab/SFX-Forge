@@ -1,0 +1,27 @@
+rules_version = '2';
+// Stricter variant: the client may not change its own credit balance.
+// Deploy functions/index.js first — onNewUser creates the account document
+// with its starting credits, and spendCredit is the only way to decrease it.
+// The Admin SDK inside a Cloud Function bypasses these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid}/meta/account {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      // Everything but the balance stays client-writable.
+      allow update: if request.auth != null && request.auth.uid == uid
+                    && request.resource.data.credits == resource.data.credits;
+      allow create, delete: if false;
+    }
+
+    match /users/{uid}/meta/{other} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/sounds/{id} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
