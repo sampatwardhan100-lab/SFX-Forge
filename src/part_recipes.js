@@ -212,6 +212,18 @@ def('typing', 'Typing', 'impact', 0.5, ['typing', 'typewrit', 'keyboard', 'type'
 def('key', 'Key press', 'impact', 0.06, ['key', 'keystroke', 'keypress', 'keycap'], keyBuild(1), { usesCount: true });
 def('thud', 'Thud / Drop', 'impact', 0.25, ['thud', 'drop', 'land', 'impact', 'bump', 'thump', 'slam', 'hit', 'punch', 'stomp', 'place', 'put'], (P, R) => {
   const f = 140 * P.pm * jit(R, 0.08);
+  // "metal pipe hit" or "glass hit" is a resonant strike, not a dull thump — when the
+  // text names a hard material, let the body ring instead of burying it under a sine.
+  if (P.mat && ['metal', 'glass', 'stone', 'wood'].includes(P.mat)) {
+    const pitch = { metal: 620, glass: 2200, stone: 300, wood: 420 }[P.mat] * P.pm;
+    return {
+      voices: [
+        ...hit(P, R, { f: pitch * jit(R, 0.06), tau: 0.045 * P.lm, gain: 0.9 }),
+        O({ f0: f, f1: f / 2.4, sweep: 0.07 * P.lm, curve: 0.5, dur: 0.1 * P.lm, tau: 0.03, gain: 0.2 }),
+        { type: 'grains', t: 0, dur: 0.04, count: 6, f0: 2200 * P.pm, spread: 0.9, grain: 0.005, panSpread: 0.25, gain: 0.25 }
+      ], fx: { reverb: { mix: 0.12, size: 0.32 } }
+    };
+  }
   return { voices: [O({ f0: f, f1: f / 3, sweep: 0.1 * P.lm, curve: 0.5, dur: 0.2 * P.lm, tau: 0.055 * P.lm, gain: 0.9 }), Nz({ noise: 'brown', dur: 0.07, tau: 0.025, filter: { type: 'lp', f0: 600 }, gain: 0.6 }), { type: 'grains', t: 0, dur: 0.05, count: 7, f0: 1600 * P.pm, spread: 0.8, grain: 0.006, panSpread: 0.25, gain: 0.3 }, ...hit(P, R, { f: 1800 * P.pm, tau: 0.005, gain: 0.22 })], fx: { reverb: { mix: 0.08, size: 0.3 } } };
 });
 def('knock', 'Knock', 'impact', 0.3, ['knock', 'rap', 'wood block', 'woodblock', 'clave'], (P, R) => {
@@ -234,6 +246,74 @@ def('blip', 'Blip / Beep', 'tonal', 0.12, ['beep', 'blip', 'boop', 'bleep', 'bip
   for (let i = 0; i < n; i++) v.push(O({ wave: P.retro ? 'square' : 'sine', t: i * 0.12 * P.lm, f0: f * (1 + P.dir * 0.12 * i), f1: f * (1 + P.dir * 0.12 * i) * (1 + P.dir * 0.05), dur: 0.1 * P.lm, a: 0.002, sus: 0.6, tau: 0.2, gain: 0.4, r: 0.01 }));
   return { voices: v, fx: { reverb: { mix: 0.05, size: 0.25 } } };
 }, { usesCount: true });
+/* ---------- real-world sounds ----------
+   The set above is all UI. Anything physical — a scrape, rain, footsteps on grit,
+   a bottle clinking — had no recipe at all and fell through to whichever UI recipe
+   the hash happened to pick, which is why those prompts came back unrelated to the
+   words. These cover the main physical families. */
+def('clink', 'Clink / Ring', 'impact', 0.35, ['clink', 'clank', 'ding', 'ting', 'chink', 'bottle', 'mug', 'cup', 'jar', 'cutlery', 'glassware', 'tink'], (P, R) => {
+  const n = P.count || 1, Q = Object.assign({}, P, { mat: P.mat || 'glass' }), v = [];
+  for (let i = 0; i < n; i++) v.push(...hit(Q, R, { t: i * 0.13 * P.lm, f: 2600 * P.pm * jit(R, 0.12), tau: 0.03 * P.lm, gain: 0.75 * jit(R, 0.15) }));
+  return { voices: v, fx: { reverb: { mix: 0.14, size: 0.3 } } };
+}, { usesCount: true });
+
+def('scrape', 'Scrape / Slide', 'motion', 0.5, ['scrape', 'scratch', 'grind', 'rasp', 'rub', 'sword', 'blade', 'unsheath', 'sheath', 'saw', 'file', 'sanding', 'drag'], (P, R) => {
+  const d = 0.45 * P.lm, mat = P.mat || 'metal';
+  const bright = mat === 'metal' ? 1 : 0.6;
+  return {
+    voices: [
+      // the body of the scrape: many tiny contacts, dense and moving
+      { type: 'grains', t: 0, dur: d, count: Math.round(170 * P.lm), f0: 2600 * P.pm * bright, spread: 1.5, grain: 0.004, density: 1, tone: 0.25, panSpread: 0.35, gain: 0.6 },
+      // the ring the surface picks up as it is dragged
+      { type: 'bands', t: 0.01, dur: d, bands: [[1800 * P.pm * bright, 7, 1, 0], [3400 * P.pm * bright, 9, 0.7, 0], [5600 * P.pm * bright, 11, 0.4, 0]], noise: 'white', sus: 0.8, tau: 0.25, a: 0.02, r: 0.06, gain: 0.5 * P.br, drift: { pitch: 35, amp: 0.3, rate: 7 } },
+      Nz({ noise: 'pink', dur: d, sus: 0.7, tau: 0.3, a: 0.03, r: 0.05, filter: { type: 'hp', f0: 900 }, gain: 0.18 })
+    ], fx: { reverb: { mix: 0.12, size: 0.3 } }
+  };
+});
+
+def('rustle', 'Rustle', 'motion', 0.4, ['rustle', 'crinkle', 'crumple', 'cloth', 'fabric', 'wrapper', 'leaves', 'foliage', 'shuffle'], (P, R) => {
+  const d = 0.4 * P.lm;
+  return {
+    voices: [
+      { type: 'grains', t: 0, dur: d, count: Math.round(120 * P.lm), f0: 5200 * P.pm, spread: 1.2, grain: 0.005, density: 0.9, tone: 0.1, panSpread: 0.5, gain: 0.55 },
+      Nz({ noise: 'white', dur: d, shape: 'bell', peak: 0.35, shapePow: 1.4, filter: { type: 'hp', f0: 2200 }, gain: 0.3 * P.br })
+    ], fx: { reverb: { mix: 0.08, size: 0.25 } }
+  };
+});
+
+def('gravel', 'Footstep / Grit', 'impact', 0.45, ['gravel', 'footstep', 'footsteps', 'step', 'steps', 'walk', 'walking', 'crunch', 'snow', 'dirt', 'grit', 'gritty', 'boots'], (P, R) => {
+  const n = P.count || 1, v = [];
+  for (let i = 0; i < n; i++) {
+    const t = i * 0.42 * P.lm;
+    v.push({ type: 'grains', t, dur: 0.17 * P.lm, count: Math.round(55 * P.lm), f0: 2300 * P.pm, spread: 1.4, grain: 0.005, density: 2.2, tone: 0.15, panSpread: 0.3, gain: 0.7 * jit(R, 0.15) });
+    v.push(Nz({ t, noise: 'brown', dur: 0.09, tau: 0.03, filter: { type: 'lp', f0: 900 }, gain: 0.35 }));
+    v.push(O({ t, f0: 110 * P.pm, f1: 80 * P.pm, sweep: 0.05, dur: 0.07, tau: 0.025, gain: 0.22 }));
+  }
+  return { voices: v, fx: { reverb: { mix: 0.1, size: 0.35 } } };
+}, { usesCount: true });
+
+def('ambience', 'Ambience / Weather', 'motion', 1.8, ['rain', 'wind', 'storm', 'breeze', 'waves', 'ocean', 'sea', 'river', 'stream', 'thunder', 'rumble', 'ambience', 'ambient', 'atmosphere', 'roomtone', 'drone', 'hum', 'fire', 'campfire', 'bonfire'], (P, R) => {
+  const raw = ' ' + String(P._text || '') + ' ';
+  const isFire = /fire|crackl|campfire|bonfire/.test(raw), isRain = /rain|drizzle|shower/.test(raw);
+  const isWater = /wave|ocean|sea|river|stream|water/.test(raw), isRumble = /thunder|rumble|drone|hum/.test(raw);
+  const d = clamp(2.4 * P.lm, 0.6, 6), v = [];
+  if (isRain) {
+    v.push({ type: 'grains', t: 0, dur: d, count: 380, f0: 6000 * P.pm, spread: 1.1, grain: 0.0035, density: 1, tone: 0.1, panSpread: 0.8, gain: 0.5 });
+    v.push({ type: 'bands', t: 0, dur: d, bands: [[1400, 1.2, 1, 0], [3800, 1.6, 0.7, 0]], noise: 'pink', sus: 1, tau: 9, a: 0.25, r: 0.3, gain: 0.45 * P.br, drift: { amp: 0.18, rate: 0.5 } });
+  } else if (isFire) {
+    v.push({ type: 'grains', t: 0, dur: d, count: 150, f0: 3200 * P.pm, spread: 1.8, grain: 0.007, density: 1, tone: 0.2, panSpread: 0.6, gain: 0.65 });
+    v.push({ type: 'bands', t: 0, dur: d, bands: [[260, 1.1, 1, 0], [800, 1.4, 0.6, 0]], noise: 'brown', sus: 1, tau: 9, a: 0.3, r: 0.4, gain: 0.55, drift: { amp: 0.35, rate: 1.1 } });
+  } else if (isRumble) {
+    v.push({ type: 'bands', t: 0, dur: d, bands: [[55 * P.pm, 1.4, 1, 0], [130 * P.pm, 1.6, 0.6, 0], [320 * P.pm, 2, 0.25, 0]], noise: 'brown', sus: 1, tau: 9, a: 0.4, r: 0.6, gain: 0.8, drift: { amp: 0.3, rate: 0.35 } });
+  } else if (isWater) {
+    v.push({ type: 'bands', t: 0, dur: d, bands: [[520, 1, 1, 0], [1500, 1.3, 0.7, 0], [3600, 1.8, 0.35, 0]], noise: 'pink', sus: 1, tau: 9, a: 0.5, r: 0.7, gain: 0.7 * P.br, drift: { amp: 0.45, rate: 0.28 } });
+    v.push({ type: 'grains', t: 0, dur: d, count: 90, f0: 4200, spread: 1.3, grain: 0.006, density: 1, tone: 0.1, panSpread: 0.7, gain: 0.25 });
+  } else { // wind / generic bed
+    v.push({ type: 'bands', t: 0, dur: d, bands: [[420 * P.pm, 2.2, 1, 0], [1100 * P.pm, 3, 0.7, 0], [2600 * P.pm, 4, 0.35, 0]], noise: 'pink', sus: 1, tau: 9, a: 0.5, r: 0.8, gain: 0.75 * P.br, drift: { pitch: 60, amp: 0.5, rate: 0.4 } });
+  }
+  return { voices: v, fx: { reverb: { mix: 0.1, size: 0.45 }, loop: { cross: 220, flat: 0.6 } } };
+});
+
 const RMAP = Object.fromEntries(RECIPES.map(r => [r.id, r]));
 
 /* ---------- text interpreter ---------- */
@@ -286,6 +366,7 @@ const SUFFIX = ['ing', 'ed', 'er', 'est', 'ly', 'y', 's', 'es'];
 function interpret(text) {
   const raw = String(text || '').toLowerCase();
   const P = defaultP(); const tags = []; const scores = {}; const firstPos = {};
+  P._text = raw; // some recipes (ambience) branch on the wording, not just the keyword
   const dm = raw.match(/(\d+(?:\.\d+)?)\s*(ms|millisec\w*|s|sec|secs|seconds?)\b/);
   if (dm) { let d = parseFloat(dm[1]); if (/^m/.test(dm[2])) d /= 1000; if (d > 0.01 && d <= 6) { P.durTarget = d; tags.push(d < 1 ? Math.round(d * 1000) + 'ms' : d + 's'); } }
   let cm = raw.match(/\bx\s*(\d{1,2})\b/) || raw.match(/\b(\d{1,2})\s*(x|times|ticks|clicks|taps|hits|notes|bubbles|knocks|pops)\b/);
@@ -322,10 +403,20 @@ function interpret(text) {
       if ((sec.cat !== prim.cat && pair !== 'impact+motion') || sec.cat === 'fx' || prim.cat === 'fx') recipes.push({ id: sec.id, w: 0.6 });
     }
   } else if (raw.trim()) {
-    // best guess: hash the text into a blip/hit family
+    // No keyword matched. Hashing straight into a UI pool is what produced results with
+    // no relation to the words ("footstep on gravel" -> chime). Read the broad shape of
+    // the request first, and only hash when there is genuinely nothing to go on.
     guess = true; const h = hashStr(raw);
+    let pick = null;
+    if (/wind|rain|weather|forest|room|outside|outdoor|night|cave|underwater|crowd|traffic|engine|hiss|air/.test(raw)) pick = 'ambience';
+    else if (/scrap|slid|drag|metal|blade|chain|zip/.test(raw)) pick = 'scrape';
+    else if (/paper|cloth|bag|wrap|leaf|leaves/.test(raw)) pick = 'rustle';
+    else if (/foot|boot|walk|run|grit|grav|crunch/.test(raw)) pick = 'gravel';
+    else if (/glass|bottle|cup|plate|ceramic|porcelain/.test(raw)) pick = 'clink';
+    else if (/door|box|crate|lid|drawer|wood|plank|stone|rock|brick/.test(raw)) pick = 'thud';
+    else if (/hit|strike|smack|bash|crash|break|smash|whack|bang/.test(raw)) pick = 'thud';
     const pool = ['blip', 'tap', 'click', 'chime', 'pop', 'whoosh'];
-    recipes.push({ id: pool[h % pool.length], w: 1 });
+    recipes.push({ id: pick || pool[h % pool.length], w: 1 });
     P.pm *= 0.7 + ((h >>> 8) % 100) / 100 * 0.9;
   }
   return { text: String(text || ''), P, tags, recipes, guess, seed: hashStr(raw) };

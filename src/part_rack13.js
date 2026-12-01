@@ -6,7 +6,10 @@ function mixVoices(voices, mix) {
     .map(v => { const m = mix[v.li]; return m && m.gain != null && m.gain !== 0 ? Object.assign({}, v, { gain: v.gain * Math.pow(10, m.gain / 20) }) : v; });
 }
 function renderDry(voices, seed) {
-  let end = 0.01; for (const v of voices) end = Math.max(end, v.t + v.dur);
+  // One voice missing t or dur used to make `end` NaN, which produced a zero-length
+  // buffer and a silent render with no error anywhere. Ignore malformed voices instead.
+  let end = 0.01;
+  for (const v of voices) { const e = (+v.t || 0) + (+v.dur || 0); if (isFinite(e)) end = Math.max(end, e); }
   const len = Math.ceil(Math.min(8, end + 0.02) * SR);
   const L = new Float32Array(len), R = new Float32Array(len);
   const rand = mulberry32(seed >>> 0);
@@ -286,8 +289,14 @@ function fxDelay(ch, D) {
 }
 function fxReverb(ch, V) {
   const sc = SR / 44100;
-  const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617].map(c => Math.round(c * sc)), aps = [556, 441, 341, 225].map(c => Math.round(c * sc)), sp = Math.round(23 * sc);
-  const fb = 0.7 + clamp(V.size, 0, 1) * 0.28, d = clamp(V.damp, 0, 1), wet = clamp(V.mix, 0, 1) * 3;
+  // "size" has to mean something across its whole range. Feedback alone, starting at
+  // 0.7, made the smallest room almost as long as the biggest — a 24 ms click came back
+  // with a 330 ms tail at size 0.05. Scale the comb delays with size as well, so a small
+  // room really is short and close, and let feedback start low enough to decay quickly.
+  const sz = clamp(V.size, 0, 1), room = 0.32 + sz * 0.88;
+  const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617].map(c => Math.max(8, Math.round(c * sc * room))),
+    aps = [556, 441, 341, 225].map(c => Math.max(4, Math.round(c * sc * room))), sp = Math.round(23 * sc);
+  const fb = 0.26 + sz * 0.66, d = clamp(V.damp, 0, 1), wet = clamp(V.mix, 0, 1) * 3;
   const mk = len => ({ b: new Float32Array(len), i: 0, f: 0 });
   const cl = combs.map(c => mk(c)), cr = combs.map(c => mk(c + sp)), al = aps.map(c => mk(c)), ar = aps.map(c => mk(c + sp));
   const L = ch[0], R = ch[1] || ch[0];

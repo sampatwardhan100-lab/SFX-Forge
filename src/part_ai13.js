@@ -36,6 +36,12 @@ function cleanLayer(L) {
     if (L.exType === 'impulse') v.exType = 'impulse';
     if (L.exColour != null) v.exColour = num(L.exColour, 6000, -18000, 18000);
     v.sus = 1; v.tau = 99;
+    // A modal body rings for as long as its longest mode, and the render window is
+    // v.dur — so a short dur silently truncates the ring and every material collapses
+    // into the same ~90 ms blip. Give the body room to decay naturally. The trailing
+    // silence is trimmed later, so an over-long window costs nothing audible.
+    const ringT = v.modes.reduce((mx, q) => Math.max(mx, q[2]), 0.02) * v.decay;
+    v.dur = clamp(Math.max(v.dur, ringT * 1.15), 0.002, 6);
   }
   if (type === 'bands') {
     let bs = L.bands;
@@ -152,7 +158,8 @@ HOW TO MAKE IT SOUND REAL, NOT SYNTHETIC
 - Ask what physically happens, then pick the type: something hits something (modal), air moves (bands), many small pieces (grains), a tone is produced (osc/fm).
 - A real impact is three things at once: the CONTACT (2-10 ms filtered noise or a few grains — what the two surfaces sound like meeting), the BODY (a modal layer — what the object is made of), and often a short LOW thump under it (a sine at 80-180 Hz, dur under 60 ms, gain 0.15-0.3 — any louder and it sounds like a synth drum).
 - Nothing in the real world repeats exactly: use "drift" on sustained layers, "jitter" and "randPitch" on repeats, and vary gain across repeated hits with "gainMul".
-- Reverb on a short sound should be small and quiet (size under 0.3, mix under 0.15). A long tail on a 30 ms click is the clearest sign of a fake UI sound.
+- Reverb on a short sound should be small and quiet (size under 0.3, mix under 0.15). A long tail on a 30 ms click is the clearest sign of a fake UI sound. "size" now maps to a real room: 0.05 is a desk, 0.3 a small room, 0.6 a hall.
+- A "modal" layer rings for as long as its material's longest mode (scaled by "decay"), whatever "dur" says — the engine extends the window so metal and glass ring and plastic and stone do not. So choose the material and "decay" to set the length of a struck sound, and do not pad "dur" to try to make it ring.
 - Reach for square, saw, stepped glides, bitcrush and phaser ONLY when the request asks for retro, digital, sci-fi, electronic, magical or alarm. Otherwise they are what makes everything sound like 1980s sci-fi.
 - UI lengths unless asked otherwise: click/tap 20-80 ms, toggle 60-120 ms, hover 50-150 ms, confirm 150-350 ms, whoosh 150-600 ms, page turn 300-500 ms, magic/fanfare 0.6-2 s.
 - Positive/confirm = rising intervals; negative/error = falling, low, buzzy.

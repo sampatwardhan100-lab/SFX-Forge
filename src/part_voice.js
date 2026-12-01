@@ -88,8 +88,12 @@ function renderVoice(L, R, v, rand) {
       const fr = clamp(f0 * M[j][0], 20, SR * 0.45), g = M[j][1], t60 = Math.max(0.004, (M[j][2] || 0.1) * dm);
       const q = clamp(Math.PI * fr * t60 / 6.91, 0.6, 600);
       const bq = new Biquad(); bq.set('bp', fr, q);
-      // a narrow resonator captures less of a broadband strike, so give it gain with its Q
-      const gq = g * Math.sqrt(q / 6);
+      // A narrow resonator captures less of a broadband strike, so it needs gain back.
+      // The captured energy goes with the bandwidth, fr/q, and q itself goes with fr*t60 —
+      // so compensating with q alone tilts every material bright, because the high modes
+      // always get the biggest boost. Compensate with q/fr (i.e. t60) instead: the tilt
+      // disappears and longer-ringing modes stay louder, which is what a real body does.
+      const gq = g * Math.sqrt(t60 / 0.1);
       mF.push(bq); mG.push(gq); mSum += gq;
     }
     mSum = mSum || 1;

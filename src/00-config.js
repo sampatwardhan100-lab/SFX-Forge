@@ -1,6 +1,6 @@
 /* ===================== CONFIG ===================== */
 const CONFIG = {
-  appName: 'SFX Forge', version: '1.9',
+  appName: 'SFX Forge', version: '1.10',
   signupCredits: 50,        // free credits on first login
   costPerGeneration: 1,     // 1 generated file / take / refinement = 1 credit
   devUnlimited: true,       // owner/developer gets unlimited credits for now
