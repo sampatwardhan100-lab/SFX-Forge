@@ -19,10 +19,12 @@ const CONFIG = {
   dev: {
     emails: [],                 // e.g. ['you@example.com']
     uids: [],                   // e.g. ['abc123...'] from the Firebase console
-    // sha256 of 'sfxforge-dev'. Change it: in the browser console run
+    // sha256 of a passphrase kept out of this repo. Never commit a guessable
+    // one: this file is public, and an unsalted hash of a short phrase is
+    // reversible in minutes. To set your own, in the browser console run
     //   crypto.subtle.digest('SHA-256', new TextEncoder().encode('YOUR PHRASE'))
     //     .then(b => console.log([...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('')))
-    passHash: '1c310aa4598977fb105c4219a716cfb21ccb9d0edbc94c7aaa5632d19ff3f512'
+    passHash: 'ae998662f756b048c9847af8bc305feae2b64f4f6965e83e40d47d124e9242d1'
   },
 
   // Sign-in. 'auto' = Firebase when this page is self-hosted, otherwise the

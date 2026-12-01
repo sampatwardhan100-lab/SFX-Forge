@@ -96,6 +96,17 @@ Firestore rules above plus the authorized-domains list, both of which must be
 set before this is public-facing. You can additionally restrict the key by HTTP
 referrer under Google Cloud console → APIs & Services → Credentials.
 
+GitHub's secret scanner flags it as a "Google API Key" because it cannot tell a
+Firebase web config from a billable Cloud key. That alert is expected here and
+is closed as *Won't fix*. Removing the key from this repo would gain nothing:
+it is served to every browser that opens the app. What matters instead is that
+the key's **API restrictions** list only the Firebase APIs this app uses —
+Identity Toolkit, Token Service, Cloud Firestore, Firebase Installations — so
+that it cannot reach any other billable API enabled on the project.
+
+Do not add a Gemini, Maps or Translate API to this key's allowlist. Use a
+separate key, ideally in a separate project.
+
 ## Developer mode
 
 Unlimited credits for testing, via any one of:
@@ -107,6 +118,12 @@ Unlimited credits for testing, via any one of:
 
 Your uid is shown in the Profile panel with a Copy button. This is convenience,
 not a security boundary — the Cloud Function is what makes credits real.
+
+Because this repo is public, the passphrase hash in `src/00-config.js` is
+visible. An unsalted SHA-256 of a short or guessable phrase is reversible in
+minutes, so the committed hash is of a long random string. Once you have signed
+in once, prefer putting your uid in `CONFIG.dev.uids` and clearing `passHash`
+altogether — then there is nothing in the repo to crack.
 
 ## Licence
 
